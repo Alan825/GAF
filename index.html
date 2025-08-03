@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hortifruti GAF</title>
+  <!-- Biblioteca jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --cor-fundo: #f8f1de;
+      --cor-verde-escuro: #2f4a28;
+      --cor-texto: #3a3a3a;
+      --cor-branco: #ffffff;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: var(--cor-fundo);
+      padding: 20px;
+      margin: 0;
+      color: var(--cor-texto);
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--cor-verde-escuro);
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+    }
+
+    .item {
+      background: var(--cor-branco);
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      padding: 10px;
+      width: 200px;
+      text-align: center;
+    }
+
+    .item img {
+      width: 100%;
+      height: 120px;
+      background: #ddd;
+      border-radius: 5px;
+      margin-bottom: 10px;
+    }
+
+    .item h3 {
+      color: var(--cor-verde-escuro);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .controls input[type="number"] {
+      width: 50px;
+      text-align: center;
+      font-size: 16px;
+      padding: 4px;
+      border-radius: 4px;
+      border: 1.5px solid var(--cor-verde-escuro);
+      color: var(--cor-verde-escuro);
+    }
+
+    .nota {
+      margin-top: 30px;
+      background: var(--cor-branco);
+      padding: 15px;
+      border-radius: 10px;
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    #downloadBtn {
+      display: block;
+      margin: 20px auto 0 auto;
+      padding: 12px 20px;
+      font-size: 16px;
+      background: var(--cor-verde-escuro);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    #downloadBtn:hover {
+      opacity: 0.9;
+    }
+
+    .campos-comprador {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .campos-comprador input {
+      margin: 8px auto;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1.5px solid var(--cor-verde-escuro);
+      width: 80%;
+      max-width: 300px;
+      font-weight: bold;
+      text-align: center;
+      font-size: 14px;
+      color: var(--cor-verde-escuro);
+      display: block;
+    }
+
+    .campos-comprador label {
+      font-weight: bold;
+      color: var(--cor-verde-escuro);
+      display: block;
+      margin-top: 10px;
+    }
+
+    @media screen and (max-width: 600px) {
+      .item {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>GAF</h1>
+
+  <div class="container" id="produtos"></div>
+
+  <div class="nota" id="notaFiscal">
+    <h2>Nota Fiscal</h2>
+    <ul id="listaNota"></ul>
+    <p><strong>Total: R$ <span id="valorTotal">0.00</span></strong></p>
+
+    <div class="campos-comprador">
+      <label for="nomeComprador">Nome do Comprador</label>
+      <input id="nomeComprador" type="text" placeholder="Digite o nome do comprador" />
+
+      <label for="nomeProdutor">Nome do Produtor</label>
+      <input id="nomeProdutor" type="text" placeholder="Digite o nome do produtor" />
+    </div>
+
+    <button id="downloadBtn" onclick="baixarNotaFiscal()">Finalizar</button>
+  </div>
+
+  <script>
+    const produtos = [
+      { nome: 'Abóbora Caboclo', preco: 3.00 },
+      { nome: 'Abobrinha Italiana', preco: 15.00 },
+      { nome: 'Alface Americana', preco: 10.00 },
+      { nome: 'Aipim (Macaxeira)', preco: 35.00 },
+      { nome: 'Alho Roxo Nacional', preco: 240.00 },
+      { nome: 'Batata Inglesa', preco: 70.00 },
+      { nome: 'Berinjela', preco: 15.00 },
+      { nome: 'Beterraba Especial', preco: 60.00 },
+      { nome: 'Brócolis', preco: 25.00 },
+      { nome: 'Cebola Roxa', preco: 35.00 },
+      { nome: 'Cenoura Especial', preco: 60.00 },
+      { nome: 'Chuchu', preco: 15.00 },
+      { nome: 'Couve-Flor', preco: 35.00 },
+      { nome: 'Espinafre', preco: 0.50 }
+    ];
+
+    const carrinho = Array(produtos.length).fill(0);
+
+    function renderProdutos() {
+      const container = document.getElementById('produtos');
+      container.innerHTML = ''; // limpa para evitar duplicados
+      produtos.forEach((produto, i) => {
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML = `
+          <h3>${produto.nome}</h3>
+          <p>Preço médio: R$ ${produto.preco.toFixed(2)}</p>
+          <div class="controls">
+            <button onclick="alterarQuantidade(${i}, -1)">-</button>
+            <input 
+              type="number" min="0" value="${carrinho[i]}" 
+              id="input-qtd-${i}" 
+              oninput="alterarQuantidadeInput(${i}, this.value)" 
+            />
+            <button onclick="alterarQuantidade(${i}, 1)">+</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function alterarQuantidade(index, delta) {
+      carrinho[index] = Math.max(0, carrinho[index] + delta);
+      document.getElementById(`input-qtd-${index}`).value = carrinho[index];
+      atualizarNotaFiscal();
+    }
+
+    function alterarQuantidadeInput(index, valor) {
+      let qtd = parseInt(valor);
+      if (isNaN(qtd) || qtd < 0) {
+        qtd = 0;
+      }
+      carrinho[index] = qtd;
+      document.getElementById(`input-qtd-${index}`).value = qtd;
+      atualizarNotaFiscal();
+    }
+
+    function atualizarNotaFiscal() {
+      const lista = document.getElementById('listaNota');
+      const valorTotalSpan = document.getElementById('valorTotal');
+      lista.innerHTML = '';
+      let total = 0;
+
+      produtos.forEach((produto, i) => {
+        if (carrinho[i] > 0) {
+          const li = document.createElement('li');
+          const subtotal = produto.preco * carrinho[i];
+          total += subtotal;
+          li.innerText = `${produto.nome} - ${carrinho[i]} und - R$ ${subtotal.toFixed(2)}`;
+          lista.appendChild(li);
+        }
+      });
+
+      valorTotalSpan.innerText = total.toFixed(2);
+    }
+
+    async function baixarNotaFiscal() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      let total = 0;
+      let y = 20;
+
+      doc.setFontSize(18);
+      doc.text('NOTA FISCAL', 105, y, null, null, 'center');
+      y += 10;
+
+      const agora = new Date();
+      const dataFormatada = agora.toLocaleString('pt-BR');
+      doc.setFontSize(11);
+      doc.text(`Data/hora: ${dataFormatada}`, 105, y, null, null, 'center');
+      y += 15;
+
+      doc.setFontSize(12);
+      produtos.forEach((produto, i) => {
+        if (carrinho[i] > 0) {
+          const subtotal = produto.preco * carrinho[i];
+          total += subtotal;
+          const linha = `${produto.nome} - ${carrinho[i]} und - R$ ${subtotal.toFixed(2)}`;
+          doc.text(linha, 10, y);
+          y += 8;
+          if (y > 280) {
+            doc.addPage();
+            y = 20;
+          }
+        }
+      });
+
+      y += 10;
+      doc.setFontSize(14);
+      doc.text(`Total: R$ ${total.toFixed(2)}`, 10, y);
+      y += 15;
+
+      const nomeComprador = document.getElementById('nomeComprador').value.trim();
+      const nomeProdutor = document.getElementById('nomeProdutor').value.trim();
+
+      if (nomeComprador) {
+        doc.setFontSize(12);
+        doc.text(`Comprador: ${nomeComprador}`, 10, y);
+        y += 8;
+      }
+
+      if (nomeProdutor) {
+        doc.setFontSize(12);
+        doc.text(`Produtor: ${nomeProdutor}`, 10, y);
+        y += 8;
+      }
+
+      doc.save('nota_fiscal.pdf');
+    }
+
+    renderProdutos();
+  </script>
+</body>
+</html>
